@@ -728,3 +728,10 @@ a.celula-titulo:hover { text-decoration: underline; text-underline-offset: 3px; 
 .lista-grupos-pi li .celula-sub { flex-basis: 100%; }
 .extra-imagem { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 4px; border-top: 1px solid var(--linha); }
 .extra-imagem p { margin: 0; }
+
+/* ---------------- Tabelas para apresentação ---------------- */
+.tabela-imagem { margin: 0; border: 1px solid var(--linha); border-radius: var(--raio); padding: 12px; background:
+  repeating-conic-gradient(#f3f4f6 0% 25%, #ffffff 0% 50%) 0 0 / 16px 16px; }
+.tabela-imagem figcaption { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.tabela-imagem-acoes { display: flex; gap: 8px; }
+.tabela-imagem img { display: block; max-width: 100%; height: auto; }
