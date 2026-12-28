@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useAuth } from "../lib/auth";
 import { atualizarMeuNome } from "../lib/api";
-import { supabase } from "../lib/supabase";
+import { definirSenha, SENHA_MINIMA } from "../lib/senha";
 import { Botao, CabecalhoPagina, Campo, useAviso } from "../components/ui";
 import { PERFIL_ROTULO } from "../types";
 
@@ -35,17 +35,12 @@ export function MeuPerfil() {
   async function salvarSenha(e: FormEvent) {
     e.preventDefault();
     setErroSenha(null);
-    if (senha.length < 10) return setErroSenha("Use pelo menos 10 caracteres.");
-    if (senha !== senha2) return setErroSenha("As duas senhas não são iguais.");
     setSalvandoSenha(true);
-    const { error } = await supabase.auth.updateUser({ password: senha });
+    const r = await definirSenha(senha, senha2);
     setSalvandoSenha(false);
-    if (error) {
-      setErroSenha(/reauth|recent/i.test(error.message)
-        ? "Por segurança, saia, entre de novo pelo link do e-mail e defina a senha logo em seguida."
-        : error.message);
-      return;
-    }
+    if (!r.ok) return setErroSenha(r.reautenticar
+      ? "Por segurança, saia e use \"Criar ou esqueci minha senha\" na tela de entrada: o e-mail abre a tela de criar senha."
+      : r.erro);
     setSenha(""); setSenha2("");
     avisar("Senha definida. Você pode entrar com ela ou continuar usando o link por e-mail.");
   }
@@ -61,7 +56,7 @@ export function MeuPerfil() {
         <form className="formulario-pagina estreito" onSubmit={salvarSenha} noValidate>
           <h2 className="titulo-secao">Senha (opcional)</h2>
           <p className="suave">O link por e-mail continua funcionando. A senha é só um atalho para quem entra todo dia.</p>
-          <Campo rotulo="Nova senha" type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} />
+          <Campo rotulo="Nova senha" type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} ajuda={`Pelo menos ${SENHA_MINIMA} caracteres.`} />
           <Campo rotulo="Repita a senha" type="password" autoComplete="new-password" value={senha2}
             onChange={(e) => setSenha2(e.target.value)} erro={erroSenha} />
           <div><Botao type="submit" carregando={salvandoSenha} disabled={!senha}>Definir senha</Botao></div>

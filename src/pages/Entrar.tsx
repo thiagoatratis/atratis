@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { provedoresAtivos, supabase } from "../lib/supabase";
 import { emailValido } from "../lib/format";
+import { ehEmailDaEquipe, pedirLinkDeSenha } from "../lib/senha";
 import { Botao, Campo } from "../components/ui";
 
-type Etapa = "email" | "codigo";
+type Etapa = "email" | "codigo" | "senha";
 const ESPERA_REENVIO = 60;
 
 /**
@@ -32,6 +33,8 @@ export function Entrar() {
   const [senha, setSenha] = useState("");
   const [codigo, setCodigo] = useState("");
   const [comSenha, setComSenha] = useState(false);
+  // E-mail da equipe mostra a senha direto; este marca quem preferiu o link.
+  const [preferirLink, setPreferirLink] = useState(false);
   const [etapa, setEtapa] = useState<Etapa>("email");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -62,6 +65,8 @@ export function Entrar() {
   }, [espera]);
 
   const alvo = email.trim().toLowerCase();
+  const daEquipe = ehEmailDaEquipe(alvo) && emailValido(alvo);
+  const usarSenha = comSenha || (daEquipe && !preferirLink);
 
   async function pedirCodigo(): Promise<boolean> {
     const { error } = await supabase.auth.signInWithOtp({
@@ -87,9 +92,13 @@ export function Entrar() {
     }
     setEnviando(true);
     try {
-      if (comSenha) {
+      if (usarSenha) {
+        if (!senha) {
+          setErro("Digite sua senha. Ainda não tem? Clique em \"Criar ou esqueci minha senha\".");
+          return;
+        }
         const { error } = await supabase.auth.signInWithPassword({ email: alvo, password: senha });
-        if (error) setErro("E-mail ou senha não conferem. Se ainda não definiu uma senha, entre pelo link por e-mail.");
+        if (error) setErro("E-mail ou senha não conferem. Ainda não tem senha ou esqueceu? Clique em \"Criar ou esqueci minha senha\".");
       } else if (await pedirCodigo()) {
         setAvisoLink(null);
         setCodigo("");
@@ -126,11 +135,51 @@ export function Entrar() {
     setErro(null);
     setEnviando(true);
     try {
-      if (await pedirCodigo()) setCodigo("");
+      if (etapa === "senha") await mandarLinkDeSenha();
+      else if (await pedirCodigo()) setCodigo("");
     } finally {
       setEnviando(false);
     }
   }
+
+  async function mandarLinkDeSenha(): Promise<boolean> {
+    const falha = await pedirLinkDeSenha(alvo);
+    if (falha) {
+      setErro(falha);
+      return false;
+    }
+    setEspera(ESPERA_REENVIO);
+    return true;
+  }
+
+  async function criarOuEsqueciSenha() {
+    setErro(null);
+    if (!emailValido(alvo)) {
+      setErro("Digite seu e-mail acima e clique de novo em \"Criar ou esqueci minha senha\".");
+      return;
+    }
+    setEnviando(true);
+    try {
+      if (await mandarLinkDeSenha()) {
+        setAvisoLink(null);
+        setEtapa("senha");
+      }
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const botaoGoogle = (
+    <Botao type="button" className="largura-total botao-google" onClick={() => void entrarComGoogle()}>
+      <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden>
+        <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z" />
+        <path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z" />
+        <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z" />
+        <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z" />
+      </svg>
+      {daEquipe ? "Entrar com o Google da Atratis" : "Entrar com Google"}
+    </Botao>
+  );
 
   return (
     <div className="entrar">
@@ -154,10 +203,16 @@ export function Entrar() {
               inputMode="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              erro={!comSenha ? erro : null}
+              erro={!usarSenha ? erro : null}
               autoFocus
             />
-            {comSenha && (
+            {daEquipe && comGoogle && usarSenha && (
+              <>
+                {botaoGoogle}
+                <div className="ou" aria-hidden><span>ou com sua senha</span></div>
+              </>
+            )}
+            {usarSenha && (
               <Campo
                 rotulo="Senha"
                 type="password"
@@ -168,41 +223,51 @@ export function Entrar() {
               />
             )}
             <Botao type="submit" variante="primario" carregando={enviando} className="largura-total">
-              {comSenha ? "Entrar" : "Receber link de acesso"}
+              {usarSenha ? "Entrar" : "Receber link de acesso"}
             </Botao>
-            {comGoogle && !comSenha && (
+            {usarSenha && (
+              <button type="button" className="link-discreto" disabled={enviando} onClick={() => void criarOuEsqueciSenha()}>
+                Criar ou esqueci minha senha
+              </button>
+            )}
+            {comGoogle && !usarSenha && (
               <>
                 <div className="ou" aria-hidden><span>ou</span></div>
-                <Botao type="button" className="largura-total botao-google" onClick={() => void entrarComGoogle()}>
-                  <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden>
-                    <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z" />
-                    <path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17z" />
-                    <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z" />
-                    <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z" />
-                  </svg>
-                  Entrar com Google
-                </Botao>
+                {botaoGoogle}
               </>
             )}
             <button
               type="button"
               className="link-discreto"
               onClick={() => {
-                setComSenha(!comSenha);
+                if (usarSenha) {
+                  setComSenha(false);
+                  setPreferirLink(true);
+                } else {
+                  setComSenha(true);
+                  setPreferirLink(false);
+                }
                 setErro(null);
               }}
             >
-              {comSenha ? "Entrar com link por e-mail" : "Sou da equipe e tenho senha"}
+              {usarSenha ? "Prefiro receber o link por e-mail" : "Sou da equipe e tenho senha"}
             </button>
           </form>
         ) : (
           <form onSubmit={confirmarCodigo} noValidate>
             <h1>Confira seu e-mail</h1>
-            <p className="entrar-texto">
-              Se <strong>{alvo}</strong> estiver cadastrado, um e-mail com o link de acesso chega em instantes.
-              Abra o link no computador ou no celular: ele funciona em qualquer aparelho.
-            </p>
-            {!temCodigo ? (
+            {etapa === "senha" ? (
+              <p className="entrar-texto">
+                Se <strong>{alvo}</strong> estiver cadastrado, chega em instantes o e-mail <strong>Criar senha nova</strong>.
+                Clique no botão do e-mail: o portal abre já com você dentro, para escolher a senha.
+              </p>
+            ) : (
+              <p className="entrar-texto">
+                Se <strong>{alvo}</strong> estiver cadastrado, um e-mail com o link de acesso chega em instantes.
+                Abra o link no computador ou no celular: ele funciona em qualquer aparelho.
+              </p>
+            )}
+            {etapa === "senha" ? null : !temCodigo ? (
               <button type="button" className="link-discreto" onClick={() => setTemCodigo(true)}>
                 O e-mail trouxe um código de acesso?
               </button>
@@ -232,7 +297,7 @@ export function Entrar() {
                 Usar outro e-mail
               </button>
             </div>
-            {!temCodigo && erro && <p className="campo-msg erro" role="alert">{erro}</p>}
+            {(etapa === "senha" || !temCodigo) && erro && <p className="campo-msg erro" role="alert">{erro}</p>}
             <p className="entrar-texto suave">
               Não chegou? Veja a caixa de spam ou peça à Atratis para confirmar o seu cadastro.
             </p>

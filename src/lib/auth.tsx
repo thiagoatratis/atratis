@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase, supabaseConfigurado } from "./supabase";
+import { abriuPeloLinkDeSenha, supabase, supabaseConfigurado } from "./supabase";
 import type { Profile } from "../types";
 
 interface AuthState {
@@ -8,6 +8,9 @@ interface AuthState {
   session: Session | null;
   perfil: Profile | null;
   erroPerfil: string | null;
+  /** Entrou pelo link "Criar senha nova": mostrar a tela de criar senha. */
+  criandoSenha: boolean;
+  encerrarCriacaoDeSenha: () => void;
   recarregarPerfil: () => Promise<void>;
   sair: () => Promise<void>;
 }
@@ -19,6 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [perfil, setPerfil] = useState<Profile | null>(null);
   const [erroPerfil, setErroPerfil] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(supabaseConfigurado);
+  const [criandoSenha, setCriandoSenha] = useState(abriuPeloLinkDeSenha);
 
   const carregarPerfil = useCallback(async (s: Session | null) => {
     if (!s) {
@@ -44,8 +48,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await carregarPerfil(data.session);
       if (ativo) setCarregando(false);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_evento, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((evento, s) => {
       setSession(s);
+      if (evento === "PASSWORD_RECOVERY") setCriandoSenha(true);
+      if (evento === "SIGNED_OUT") setCriandoSenha(false);
       // Fora do callback para não travar o cliente do Supabase.
       setTimeout(() => {
         void carregarPerfil(s);
@@ -57,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [carregarPerfil]);
 
+  const encerrarCriacaoDeSenha = useCallback(() => setCriandoSenha(false), []);
   const recarregarPerfil = useCallback(() => carregarPerfil(session), [carregarPerfil, session]);
   const sair = useCallback(async () => {
     await supabase.auth.signOut();
@@ -65,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ carregando, session, perfil, erroPerfil, recarregarPerfil, sair }}>
+    <AuthContext.Provider value={{ carregando, session, perfil, erroPerfil, criandoSenha, encerrarCriacaoDeSenha, recarregarPerfil, sair }}>
       {children}
     </AuthContext.Provider>
   );
