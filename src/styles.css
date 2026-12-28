@@ -735,3 +735,12 @@ a.celula-titulo:hover { text-decoration: underline; text-underline-offset: 3px; 
 .tabela-imagem figcaption { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .tabela-imagem-acoes { display: flex; gap: 8px; }
 .tabela-imagem img { display: block; max-width: 100%; height: auto; }
+
+/* Lembrete para a equipe criar senha */
+.lembrete-senha { flex-wrap: wrap; }
+.lembrete-senha p { display: flex; align-items: center; gap: 8px; margin: 0; }
+.lembrete-senha-acoes { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lembrete-senha-acoes .link-discreto { margin-top: 0; }
+.formulario-modal { display: flex; flex-direction: column; gap: 16px; }
+.formulario-modal .suave { margin: 0; }
+.entrar form .link-discreto { margin-top: 0; align-self: flex-start; }

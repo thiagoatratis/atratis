@@ -3,6 +3,13 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
+/**
+ * true quando a página abriu pelo link "Criar senha nova" do e-mail.
+ * Lido antes de criar o cliente, porque ele limpa o endereço ao entrar.
+ */
+export const abriuPeloLinkDeSenha =
+  typeof window !== "undefined" && /(^|[#&])type=recovery(&|$)/.test(window.location.hash);
+
 /** false quando as variáveis de ambiente ainda não foram configuradas. */
 export const supabaseConfigurado = Boolean(url && anonKey);
 

@@ -3,6 +3,7 @@ import { LuBuilding2, LuHistory, LuImages, LuLogOut, LuMenu, LuPresentation, LuS
 import { Link, useRouter } from "../lib/router";
 import { useAuth } from "../lib/auth";
 import { PERFIL_ROTULO } from "../types";
+import { LembreteSenha } from "./LembreteSenha";
 
 interface ItemMenu { to: string; rotulo: string; icone: ReactNode; so?: "admin" }
 
@@ -76,7 +77,7 @@ export function ShellInterno({ children }: { children: ReactNode }) {
           </button>
           <img src="/logo-atratis.png" alt="Atratis Digital" />
         </div>
-        <main id="conteudo" className="conteudo">{children}</main>
+        <main id="conteudo" className="conteudo"><LembreteSenha />{children}</main>
       </div>
     </div>
   );
